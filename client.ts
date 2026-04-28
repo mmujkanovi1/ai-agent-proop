@@ -1,25 +1,28 @@
 import OpenAI from "openai";
-import type { ChatCompletionMessageParam, ChatCompletionChunk } from "openai/resources/chat/completions";
+import type {
+  ChatCompletionMessageParam,
+  ChatCompletionChunk,
+} from "openai/resources/chat/completions";
 import { tools } from "./tools";
 
-// ── Konfiguracija ─────────────────────────────────────────────────────────────
+// ── Configuration ─────────────────────────────────────────────────────────────
 
 const MODEL = "qwen2.5-coder-14b-instruct";
 
 const openai = new OpenAI({
   baseURL: "http://localhost:1234/v1",
-  apiKey: "lm-studio", // LM Studio ne zahtijeva pravi API ključ
+  apiKey: "lm-studio", // LM Studio does not require a real API key
 });
 
-const SYSTEM_PROMPT = `Ti si koristan AI coding asistent. Možeš čitati fajlove, 
-listati direktorije, pisati i editovati kod, i pokretati shell komande.
+const SYSTEM_PROMPT = `You are a helpful AI coding assistant. You can read files,
+list directories, write and edit code, and execute shell commands.
 
-Uvijek razmisli korak po korak šta treba da uradiš, a zatim koristi dostupne 
-alate da završiš zadatak. Ako ne znaš nešto, reci to jasno.
+Always think step by step about what needs to be done, then use the available
+tools to complete the task. If you are unsure about something, say it clearly.
 
-Kada završiš zadatak, daj kratki sažetak šta si uradio.`;
+When you finish a task, provide a short summary of what you did.`;
 
-// ── Tipovi ────────────────────────────────────────────────────────────────────
+// ── Types ────────────────────────────────────────────────────────────────────
 
 type ToolCall = {
   id: string;
@@ -36,7 +39,7 @@ export type Response = {
   toMessage: () => ChatCompletionMessageParam;
 };
 
-// ── Slanje poruke modelu ──────────────────────────────────────────────────────
+// ── Sending a message to the model ────────────────────────────────────────────
 
 export async function sendMessage(
   conversation: ChatCompletionMessageParam[]
@@ -52,26 +55,29 @@ export async function sendMessage(
     tools: tools.map((t) => t.definition),
     max_tokens: 4096,
     stream: true,
-    temperature: 0.1, // Niska temperatura za determinističke odgovore
+    temperature: 0.1, // Low temperature for deterministic responses
   });
 
-  // Akumuliraj streamed odgovor
+  // Accumulate streamed response
   let content = "";
-  const toolCallMap = new Map<number, { id: string; name: string; args: string }>();
+  const toolCallMap = new Map<
+    number,
+    { id: string; name: string; args: string }
+  >();
   let finishReason: string | null = null;
 
   for await (const chunk of stream as AsyncIterable<ChatCompletionChunk>) {
     const choice = chunk.choices[0];
     if (!choice) continue;
 
-    // Akumuliraj tekst
+    // Accumulate text
     const delta = choice.delta;
     if (delta.content) {
       content += delta.content;
       process.stdout.write(delta.content);
     }
 
-    // Akumuliraj tool calls (dolaze u komadima)
+    // Accumulate tool calls (they arrive in chunks)
     if (delta.tool_calls) {
       for (const tc of delta.tool_calls) {
         const idx = tc.index;
@@ -100,7 +106,8 @@ export async function sendMessage(
     },
   }));
 
-  const wantsToUseTools = finishReason === "tool_calls" || toolCalls.length > 0;
+  const wantsToUseTools =
+    finishReason === "tool_calls" || toolCalls.length > 0;
 
   return {
     content: content || null,

@@ -2,7 +2,7 @@ import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 
-// ── Tool tip ──────────────────────────────────────────────────────────────────
+// ── Tool type ────────────────────────────────────────────────────────────────
 
 export type Tool = {
   definition: {
@@ -16,7 +16,7 @@ export type Tool = {
   call: (input: Record<string, string>) => Promise<string> | string;
 };
 
-// ── 1. Čitanje fajla ──────────────────────────────────────────────────────────
+// ── 1. Read file ─────────────────────────────────────────────────────────────
 
 const readFileTool: Tool = {
   definition: {
@@ -24,14 +24,14 @@ const readFileTool: Tool = {
     function: {
       name: "read_file",
       description:
-        "Čita sadržaj fajla na zadanoj putanji. " +
-        "Koristi kada trebaš vidjeti šta se nalazi u fajlu.",
+        "Reads the contents of a file at the given path. " +
+        "Use this when you need to inspect a file.",
       parameters: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Putanja do fajla koji treba pročitati",
+            description: "Path to the file to read",
           },
         },
         required: ["path"],
@@ -41,18 +41,18 @@ const readFileTool: Tool = {
   async call(input) {
     const filePath = input.path;
     if (!fs.existsSync(filePath)) {
-      return `Greška: fajl nije pronađen — ${filePath}`;
+      return `Error: file not found — ${filePath}`;
     }
     try {
       const content = fs.readFileSync(filePath, "utf-8");
       return content;
     } catch (e: any) {
-      return `Greška pri čitanju fajla: ${e.message}`;
+      return `Error reading file: ${e.message}`;
     }
   },
 };
 
-// ── 2. Listanje fajlova ───────────────────────────────────────────────────────
+// ── 2. List files ────────────────────────────────────────────────────────────
 
 const listFilesTool: Tool = {
   definition: {
@@ -60,14 +60,15 @@ const listFilesTool: Tool = {
     function: {
       name: "list_files",
       description:
-        "Lista fajlove i direktorije na zadanoj putanji. " +
-        "Koristi za istraživanje strukture projekta.",
+        "Lists files and directories at the given path. " +
+        "Use this to explore the project structure.",
       parameters: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Putanja direktorija koji treba listati (default: trenutni direktorij '.')",
+            description:
+              "Directory path to list (default: current directory '.')",
           },
         },
         required: [],
@@ -77,7 +78,7 @@ const listFilesTool: Tool = {
   call(input) {
     const dirPath = input.path || ".";
     if (!fs.existsSync(dirPath)) {
-      return `Greška: direktorij nije pronađen — ${dirPath}`;
+      return `Error: directory not found — ${dirPath}`;
     }
     try {
       const entries = fs.readdirSync(dirPath, { withFileTypes: true });
@@ -85,14 +86,14 @@ const listFilesTool: Tool = {
         const prefix = e.isDirectory() ? "📁 " : "📄 ";
         return prefix + e.name;
       });
-      return lines.join("\n") || "(prazan direktorij)";
+      return lines.join("\n") || "(empty directory)";
     } catch (e: any) {
-      return `Greška pri listanju: ${e.message}`;
+      return `Error listing files: ${e.message}`;
     }
   },
 };
 
-// ── 3. Pisanje fajla ─────────────────────────────────────────────────────────
+// ── 3. Write file ────────────────────────────────────────────────────────────
 
 const writeFileTool: Tool = {
   definition: {
@@ -100,18 +101,18 @@ const writeFileTool: Tool = {
     function: {
       name: "write_file",
       description:
-        "Kreira novi fajl ili prepisuje postojeći sa zadanim sadržajem. " +
-        "Koristi za kreiranje ili potpuno zamjenu fajlova.",
+        "Creates a new file or overwrites an existing one with the given content. " +
+        "Use this to create or fully replace files.",
       parameters: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Putanja fajla koji treba kreirati/prepisati",
+            description: "Path of the file to create/overwrite",
           },
           content: {
             type: "string",
-            description: "Sadržaj koji treba zapisati u fajl",
+            description: "Content to write into the file",
           },
         },
         required: ["path", "content"],
@@ -120,20 +121,20 @@ const writeFileTool: Tool = {
   },
   call(input) {
     try {
-      // Kreiraj parent direktorije ako ne postoje
+      // Create parent directories if they do not exist
       const dir = path.dirname(input.path);
       if (dir && dir !== ".") {
         fs.mkdirSync(dir, { recursive: true });
       }
       fs.writeFileSync(input.path, input.content, "utf-8");
-      return `✅ Fajl uspješno zapisan: ${input.path}`;
+      return `✅ File successfully written: ${input.path}`;
     } catch (e: any) {
-      return `Greška pri pisanju fajla: ${e.message}`;
+      return `Error writing file: ${e.message}`;
     }
   },
 };
 
-// ── 4. Editovanje fajla (find & replace) ─────────────────────────────────────
+// ── 4. Edit file (find & replace) ────────────────────────────────────────────
 
 const editFileTool: Tool = {
   definition: {
@@ -141,23 +142,24 @@ const editFileTool: Tool = {
     function: {
       name: "edit_file",
       description:
-        "Pronalazi i zamjenjuje specifičan tekst u fajlu. " +
-        "Koristi za precizne izmjene umjesto ponovnog pisanja cijelog fajla. " +
-        "old_text mora biti TAČAN match sadržaja u fajlu.",
+        "Finds and replaces specific text in a file. " +
+        "Use this for precise edits instead of rewriting the entire file. " +
+        "old_text must EXACTLY match the content in the file.",
       parameters: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Putanja fajla koji treba editovati",
+            description: "Path of the file to edit",
           },
           old_text: {
             type: "string",
-            description: "Tačan tekst koji treba zamijeniti (mora se poklapati)",
+            description:
+              "Exact text to replace (must match exactly)",
           },
           new_text: {
             type: "string",
-            description: "Novi tekst koji zamjenjuje old_text",
+            description: "New text that replaces old_text",
           },
         },
         required: ["path", "old_text", "new_text"],
@@ -166,23 +168,23 @@ const editFileTool: Tool = {
   },
   call(input) {
     if (!fs.existsSync(input.path)) {
-      return `Greška: fajl nije pronađen — ${input.path}`;
+      return `Error: file not found — ${input.path}`;
     }
     try {
       const content = fs.readFileSync(input.path, "utf-8");
       if (!content.includes(input.old_text)) {
-        return `Greška: tekst nije pronađen u fajlu. Provjeri da li se tačno poklapa.`;
+        return `Error: text not found in file. Make sure it matches exactly.`;
       }
       const updated = content.replace(input.old_text, input.new_text);
       fs.writeFileSync(input.path, updated, "utf-8");
-      return `✅ Fajl uspješno editovan: ${input.path}`;
+      return `✅ File successfully edited: ${input.path}`;
     } catch (e: any) {
-      return `Greška pri editovanju: ${e.message}`;
+      return `Error editing file: ${e.message}`;
     }
   },
 };
 
-// ── 5. Bash komanda ───────────────────────────────────────────────────────────
+// ── 5. Bash command ──────────────────────────────────────────────────────────
 
 const bashTool: Tool = {
   definition: {
@@ -190,16 +192,16 @@ const bashTool: Tool = {
     function: {
       name: "bash",
       description:
-        "Pokreće shell komandu i vraća output. " +
-        "Koristi za git operacije, pokretanje testova, instalaciju paketa, " +
-        "kompajliranje koda, i ostale sistemske operacije. " +
-        "Timeout je 30 sekundi.",
+        "Executes a shell command and returns the output. " +
+        "Use for git operations, running tests, installing packages, " +
+        "compiling code, and other system operations. " +
+        "Timeout is 30 seconds.",
       parameters: {
         type: "object",
         properties: {
           command: {
             type: "string",
-            description: "Shell komanda koja treba biti pokrenuta",
+            description: "Shell command to execute",
           },
         },
         required: ["command"],
@@ -213,20 +215,22 @@ const bashTool: Tool = {
         encoding: "utf-8",
         stdio: ["pipe", "pipe", "pipe"],
       });
-      return output || "(komanda završena bez outputa)";
+      return output || "(command finished with no output)";
     } catch (e: any) {
       if (e.code === "ETIMEDOUT") {
-        return `Greška: komanda prekoračila timeout od 30 sekundi`;
+        return `Error: command timed out after 30 seconds`;
       }
-      // Vrati stderr + stdout čak i u slučaju greške
+      // Return stderr + stdout even in case of error
       const stderr = e.stderr ? e.stderr.toString() : "";
       const stdout = e.stdout ? e.stdout.toString() : "";
-      return `Greška (exit code ${e.status}):\n${stderr || stdout || e.message}`;
+      return `Error (exit code ${e.status}):\n${
+        stderr || stdout || e.message
+      }`;
     }
   },
 };
 
-// ── Export svih alata ─────────────────────────────────────────────────────────
+// ── Export all tools ─────────────────────────────────────────────────────────
 
 export const tools: Tool[] = [
   readFileTool,
